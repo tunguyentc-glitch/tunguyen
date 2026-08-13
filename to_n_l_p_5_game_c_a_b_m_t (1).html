@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TOÁN LỚP 5 – Game Ô Cửa Bí Mật</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Roboto Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet">
+    
+    <!-- Custom styling & keyframe animations -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            min-height: 100vh;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .font-mono-math {
+            font-family: 'Roboto Mono', monospace;
+        }
+
+        /* 3D Door flip animations */
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+
+        .door-card {
+            transform-style: preserve-3d;
+            transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .door-card.opened {
+            transform: rotateY(180deg);
+        }
+
+        .door-front, .door-back {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+
+        .door-back {
+            transform: rotateY(180deg);
+        }
+
+        /* Shaking animation for incorrect drop/selection */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+
+        .animate-shake {
+            animation: shake 0.5s ease-in-out;
+        }
+
+        /* Bounce pulse for correct answer */
+        @keyframes correctBounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+
+        .animate-correct {
+            animation: correctBounce 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* Dragover styling for drop zone */
+        .drop-zone-active {
+            border-color: #3b82f6 !important;
+            background-color: #eff6ff !important;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
+        }
+
+        /* Floating star animation */
+        @keyframes floatStar {
+            0% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-6px) rotate(10deg); }
+            100% { transform: translateY(0px) rotate(0deg); }
+        }
+
+        .animate-float {
+            animation: floatStar 3s ease-in-out infinite;
+        }
+
+        /* Glassmorphism styling */
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between p-2 sm:p-4">
+
+    <!-- MAIN CONTAINER -->
+    <div class="max-w-6xl mx-auto w-full flex-grow flex flex-col justify-between space-y-4">
+
+        <!-- HEADER BANNER -->
+        <header class="glass-panel rounded-2xl p-4 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4 border border-slate-700/60">
+            <div class="text-center sm:text-left">
+                <div class="flex items-center justify-center sm:justify-start space-x-2">
+                    <span class="text-2xl">📐</span>
+                    <h1 class="text-xl sm:text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-indigo-300 to-cyan-300 uppercase tracking-wide">
+                        TOÁN LỚP 5 – NHÂN VÀ CHIA SỐ THẬP PHÂN
+                    </h1>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-400 font-medium mt-1 flex items-center justify-center sm:justify-start gap-1">
+                    <span>🎯</span> Game Ô Cửa Bí Mật – Giải toán đúng để khám phá bức tranh!
+                </p>
+            </div>
+
+            <!-- CONTROLS BUTTONS -->
+            <div class="flex items-center space-x-3">
+                <button id="soundToggleBtn" onclick="toggleAudio()" class="flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition border border-slate-600/50 shadow hover:shadow-indigo-500/10 active:scale-95">
+                    <span id="soundIcon">🔊</span>
+                    <span id="soundText">Bật Âm Thanh</span>
+                </button>
+                <button onclick="restartGame()" class="flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs sm:text-sm font-bold transition shadow-lg shadow-blue-500/20 active:scale-95">
+                    <span>🔄</span>
+                    <span>Chơi lại</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- PROGRESS & SCOREBOARD BAR -->
+        <section class="glass-panel rounded-xl p-3 sm:p-4 shadow-md flex flex-wrap items-center justify-between gap-3 border border-slate-800">
+            <!-- Question counter -->
+            <div class="flex items-center space-x-2">
+                <span class="px-2.5 py-1 bg-blue-500/20 text-blue-300 text-xs sm:text-sm font-bold rounded-lg border border-blue-500/30">
+                    Câu <span id="currentQNum">1</span>/10
+                </span>
+                <!-- Visual progress bar -->
+                <div class="w-28 sm:w-48 bg-slate-800 h-3 rounded-full overflow-hidden p-0.5 border border-slate-700">
+                    <div id="progressBar" class="bg-gradient-to-r from-blue-500 to-cyan-400 h-full rounded-full transition-all duration-500" style="width: 10%;"></div>
+                </div>
+                <span id="progressPercent" class="text-xs font-mono-math text-slate-400 font-semibold">10%</span>
+            </div>
+
+            <!-- Stats: Score, Stars, Streak -->
+            <div class="flex items-center space-x-4 sm:space-x-6 text-xs sm:text-sm">
+                <!-- Streak -->
+                <div class="flex items-center space-x-1 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20">
+                    <span class="text-base animate-bounce">🔥</span>
+                    <span class="text-slate-300 font-medium">Chuỗi:</span>
+                    <span id="streakCount" class="font-bold text-amber-400 font-mono-math">0</span>
+                </div>
+
+                <!-- Stars -->
+                <div class="flex items-center space-x-1 bg-yellow-500/10 px-2.5 py-1 rounded-lg border border-yellow-500/20">
+                    <span class="text-base animate-float">⭐</span>
+                    <span id="starCount" class="font-bold text-yellow-300 font-mono-math">0</span>
+                </div>
+
+                <!-- Score -->
+                <div class="flex items-center space-x-1 bg-emerald-500/10 px-3 py-1 rounded-lg border border-emerald-500/30">
+                    <span class="text-slate-300 font-medium">Điểm:</span>
+                    <span id="scoreText" class="font-extrabold text-emerald-400 text-sm sm:text-base font-mono-math">0/100</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- MAIN CONTENT LAYOUT: SECRET DOORS + QUESTION CONTAINER -->
+        <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-grow">
+            
+            <!-- LEFT / TOP: SECRET DOORS GRID (5 cols x 2 rows = 10 doors) -->
+            <div class="lg:col-span-5 glass-panel rounded-2xl p-4 flex flex-col justify-between border border-slate-800 shadow-xl min-h-[280px]">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-xs sm:text-sm font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
+                        <span>🖼️</span> Bức Tranh Bí Mật (10 Ô Cửa)
+                    </h2>
+                    <span id="doorsOpenedBadge" class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
+                        Đã mở: 0/10
+                    </span>
+                </div>
+
+                <!-- Secret Canvas Background Container & Doors Grid Overlay -->
+                <div class="relative w-full aspect-[5/2] sm:aspect-[5/2] bg-slate-950 rounded-xl overflow-hidden shadow-inner border border-slate-800">
+                    
+                    <!-- Hidden Reward Image (Drawn dynamically via JS Canvas) -->
+                    <canvas id="secretCanvas" class="absolute inset-0 w-full h-full object-cover"></canvas>
+
+                    <!-- Overlay Grid of 10 Doors (2 rows of 5) -->
+                    <div id="doorsGrid" class="absolute inset-0 grid grid-cols-5 grid-rows-2 gap-1 p-1">
+                        <!-- Individual door elements generated dynamically -->
+                    </div>
+                </div>
+
+                <!-- Door unlock toast/status message -->
+                <div id="doorStatusMsg" class="mt-3 text-center text-xs font-semibold text-cyan-300 bg-cyan-950/40 py-1.5 px-3 rounded-lg border border-cyan-800/40 min-h-[32px] flex items-center justify-center">
+                    🔒 Hãy trả lời đúng câu hỏi để mở khóa từng ô cửa!
+                </div>
+            </div>
+
+            <!-- RIGHT / MAIN: QUESTION & INTERACTIVE ANSWER AREA -->
+            <div class="lg:col-span-7 glass-panel rounded-2xl p-5 sm:p-6 flex flex-col justify-between border border-slate-800 shadow-xl relative overflow-hidden">
+                
+                <!-- TOP OF QUESTION CARD: Category Badge & ID -->
+                <div class="flex items-center justify-between mb-2">
+                    <span id="questionTypeBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30 uppercase tracking-wider">
+                        Phép nhân số thập phân
+                    </span>
+                    <span class="text-xs font-mono-math text-slate-400">Dạng Toán 5</span>
+                </div>
+
+                <!-- QUESTION STATEMENT -->
+                <div class="my-3 text-center sm:text-left">
+                    <h3 id="questionTitle" class="text-slate-300 text-sm font-semibold mb-1">
+                        Câu 1:
+                    </h3>
+                    <div id="questionText" class="text-lg sm:text-xl md:text-2xl font-bold text-white leading-relaxed font-mono-math my-2">
+                        Tính: 3,5 × 4 = ?
+                    </div>
+                </div>
+
+                <!-- INTERACTIVE DROP ZONE AREA -->
+                <div class="my-4 flex flex-col items-center justify-center p-4 bg-slate-900/90 rounded-xl border border-slate-800 shadow-inner">
+                    <p class="text-xs text-slate-400 mb-2 font-medium">Kéo đáp án vào đây hoặc chạm vào thẻ bên dưới:</p>
+                    
+                    <div id="dropZone" 
+                         ondragover="handleDragOver(event)" 
+                         ondragleave="handleDragLeave(event)" 
+                         ondrop="handleDrop(event)"
+                         class="w-48 sm:w-64 h-14 sm:h-16 rounded-2xl border-2 border-dashed border-indigo-500/60 bg-indigo-950/20 flex items-center justify-center transition-all duration-300 cursor-pointer shadow-md group">
+                        <span id="dropZoneText" class="text-slate-400 font-mono-math text-lg font-bold group-hover:text-indigo-300 transition-colors">
+                            ?
+                        </span>
+                    </div>
+                </div>
+
+                <!-- OPTIONS CONTAINER (DRAGGABLE / CLICKABLE CARDS) -->
+                <div class="mb-2">
+                    <p class="text-xs text-slate-400 font-medium mb-2 text-center sm:text-left">Các lựa chọn đáp án:</p>
+                    <div id="optionsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <!-- Options generated dynamically -->
+                    </div>
+                </div>
+
+                <!-- FEEDBACK & HINT BANNER -->
+                <div id="feedbackBanner" class="hidden mt-3 p-3 rounded-xl border text-xs sm:text-sm font-medium transition-all duration-300">
+                    <div class="flex items-start space-x-2">
+                        <span id="feedbackIcon" class="text-lg"></span>
+                        <div class="flex-1">
+                            <p id="feedbackTitle" class="font-bold"></p>
+                            <p id="feedbackHint" class="text-xs mt-1 leading-relaxed"></p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+
+        <!-- FOOTER -->
+        <footer class="text-center text-xs text-slate-500 py-2 border-t border-slate-800/60 mt-2">
+            Chương trình Toán Lớp 5 • Chủ đề: Nhân & Chia Số Thập Phân • Thiết kế học tập EdTech 2026
+        </footer>
+
+    </div>
+
+    <!-- COMPLETION MODAL -->
+    <div id="completionModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 z-50 opacity-0 pointer-events-none transition-all duration-500">
+        <div class="glass-panel max-w-lg w-full rounded-3xl p-6 sm:p-8 border border-indigo-500/40 shadow-2xl text-center transform scale-90 transition-transform duration-500 relative overflow-hidden" id="modalCard">
+            
+            <!-- Confetti background decoration -->
+            <div class="absolute -top-12 -right-12 w-32 h-32 bg-indigo-500/20 rounded-full blur-2xl pointer-events-none"></div>
+            <div class="absolute -bottom-12 -left-12 w-32 h-32 bg-blue-500/20 rounded-full blur-2xl pointer-events-none"></div>
+
+            <div class="text-5xl mb-3 animate-bounce">🎊</div>
+            <h2 class="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-300 to-amber-500 tracking-wide uppercase">
+                CHÚC MỪNG EM!
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-300 mt-1">
+                Em đã xuất sắc khám phá toàn bộ Bức Tranh Bí Mật!
+            </p>
+
+            <!-- Final Revealed Picture View in Modal -->
+            <div class="my-4 p-2 bg-slate-900 rounded-xl border border-slate-700 shadow-inner">
+                <canvas id="modalCanvas" class="w-full aspect-[5/2] rounded-lg object-cover"></canvas>
+            </div>
+
+            <!-- Stats Breakdown Grid -->
+            <div class="grid grid-cols-2 gap-3 my-4 font-mono-math">
+                <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700">
+                    <p class="text-xs text-slate-400 font-sans">Tổng điểm</p>
+                    <p id="finalScore" class="text-xl sm:text-2xl font-black text-emerald-400">100/100</p>
+                </div>
+                <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700">
+                    <p class="text-xs text-slate-400 font-sans">Số câu đúng</p>
+                    <p id="finalCorrect" class="text-xl sm:text-2xl font-black text-blue-400">10/10</p>
+                </div>
+                <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700">
+                    <p class="text-xs text-slate-400 font-sans">Số sao đạt được</p>
+                    <p id="finalStars" class="text-xl sm:text-2xl font-black text-yellow-400">⭐ 10</p>
+                </div>
+                <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700">
+                    <p class="text-xs text-slate-400 font-sans">Dùng gợi ý</p>
+                    <p id="finalHints" class="text-xl sm:text-2xl font-black text-indigo-300">0 lần</p>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center justify-center space-x-3 mt-5">
+                <button onclick="restartGame()" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm sm:text-base shadow-lg shadow-indigo-500/30 transition transform hover:-translate-y-0.5 active:translate-y-0">
+                    🔄 Chơi Lại Từ Đầu
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        
+        // 1. QUESTION DATA DATASET
+        const questions = [
+            {
+                id: 1,
+                type: "multiply",
+                typeName: "Nhân số thập phân với số tự nhiên",
+                question: "Tính: 3,5 × 4 = ?",
+                options: ["12", "14", "16", "10"],
+                answer: "14",
+                hint: "💡 Gợi ý: Hãy nhân 35 với 4 (= 140) rồi đặt dấu phẩy cho 1 chữ số thập phân -> 14,0 = 14."
+            },
+            {
+                id: 2,
+                type: "multiply",
+                typeName: "Nhân hai số thập phân",
+                question: "Tính: 2,45 × 3,2 = ?",
+                options: ["7,84", "6,84", "8,24", "7,24"],
+                answer: "7,84",
+                hint: "💡 Gợi ý: Hãy nhân 245 với 32 (= 7840), sau đó đếm tổng số chữ số thập phân ở cả hai số (2 + 1 = 3 chữ số) -> 7,84."
+            },
+            {
+                id: 3,
+                type: "divide",
+                typeName: "Chia số thập phân cho số tự nhiên",
+                question: "Tính: 36,4 : 7 = ?",
+                options: ["5,2", "5,4", "6,2", "4,2"],
+                answer: "5,2",
+                hint: "💡 Gợi ý: 36 chia 7 được 5 dư 1. Hạ 4 thành 14 (sau dấu phẩy), 14 : 7 = 2. Kết quả là 5,2."
+            },
+            {
+                id: 4,
+                type: "divide",
+                typeName: "Chia số thập phân cho số thập phân",
+                question: "Tính: 15,75 : 2,5 = ?",
+                options: ["6,3", "6,5", "5,3", "7,3"],
+                answer: "6,3",
+                hint: "💡 Gợi ý: Dịch dấu phẩy ở cả hai số sang phải 1 hàng: 157,5 : 25 = 6,3."
+            },
+            {
+                id: 5,
+                type: "find",
+                typeName: "Tìm thành phần chưa biết",
+                question: "Tìm số thích hợp: 4,8 × □ = 24",
+                options: ["4", "5", "6", "8"],
+                answer: "5",
+                hint: "💡 Gợi ý: Muốn tìm thừa số chưa biết, ta lấy tích chia cho thừa số đã biết: 24 : 4,8 = 240 : 48 = 5."
+            },
+            {
+                id: 6,
+                type: "find",
+                typeName: "Tìm x chưa biết",
+                question: "Tìm x: x : 2,5 = 4,8",
+                options: ["10", "12", "14", "8"],
+                answer: "12",
+                hint: "💡 Gợi ý: Muốn tìm số bị chia, ta lấy thương nhân với số chia: x = 4,8 × 2,5 = 12."
+            },
+            {
+                id: 7,
+                type: "wordProblem",
+                typeName: "Giải toán có lời văn - Nhân số thập phân",
+                question: "Một mét vải giá 85 000 đồng. Hỏi 2,5 m vải có giá bao nhiêu tiền?",
+                options: ["170 000 đồng", "212 500 đồng", "225 000 đồng", "250 000 đồng"],
+                answer: "212 500 đồng",
+                hint: "💡 Gợi ý: Số tiền mua 2,5 m vải = Giá 1m × 2,5 = 85 000 × 2,5 = 212 500 đồng."
+            },
+            {
+                id: 8,
+                type: "wordProblem",
+                typeName: "Giải toán có lời văn - Chia số thập phân",
+                question: "Một can có 12,5 lít dầu, chia đều vào 5 chai. Hỏi mỗi chai có bao nhiêu lít dầu?",
+                options: ["2 lít", "2,5 lít", "3 lít", "3,5 lít"],
+                answer: "2,5 lít",
+                hint: "💡 Gợi ý: Số lít dầu ở mỗi chai = 12,5 : 5 = 2,5 lít."
+            },
+            {
+                id: 9,
+                type: "area",
+                typeName: "Ứng dụng thực tế - Tính diện tích",
+                question: "Mảnh đất hình chữ nhật có chiều dài 12,5 m và chiều rộng 8,4 m. Diện tích là bao nhiêu?",
+                options: ["105 m²", "105,2 m²", "104 m²", "106 m²"],
+                answer: "105 m²",
+                hint: "💡 Gợi ý: Diện tích hình chữ nhật = chiều dài × chiều rộng = 12,5 × 8,4 = 105 m²."
+            },
+            {
+                id: 10,
+                type: "challenge",
+                typeName: "Thử thách vận dụng cao",
+                question: "Một cửa hàng có 45,6 kg gạo, đã bán 3/5 số gạo. Số gạo còn lại được chia đều vào 4 túi. Hỏi mỗi túi có bao nhiêu kg gạo?",
+                options: ["4,56 kg", "4,5 kg", "4,8 kg", "5,2 kg"],
+                answer: "4,56 kg",
+                hint: "💡 Gợi ý: Phân số chỉ số gạo còn lại là 1 - 3/5 = 2/5 = 0,4. Số gạo còn lại: 45,6 × 0,4 = 18,24 kg. Mỗi túi có: 18,24 : 4 = 4,56 kg."
+            }
+        ];
+
+        // 2. GAME STATE VARIABLES
+        let currentQIndex = 0;
+        let score = 0;
+        let starCount = 0;
+        let streak = 0;
+        let hintUsedCurrent = false;
+        let totalHintsUsed = 0;
+        let correctAnswersCount = 0;
+        let openedDoors = new Array(10).fill(false);
+        let selectedOption = null;
+        let isAudioMuted = false;
+        let audioCtx = null;
+
+        // WEB AUDIO API SOUND EFFECTS GENERATOR
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) {
+                    audioCtx = new AudioContext();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            if (isAudioMuted) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'correct') {
+                    // Major triad chime (C5 -> E5 -> G5 -> C6)
+                    const notes = [523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((freq, i) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.type = 'triangle';
+                        o.frequency.setValueAtTime(freq, now + i * 0.08);
+                        g.gain.setValueAtTime(0.2, now + i * 0.08);
+                        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.3);
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.start(now + i * 0.08);
+                        o.stop(now + i * 0.08 + 0.3);
+                    });
+                } else if (type === 'wrong') {
+                    // Low buzz wobble
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(160, now);
+                    osc.frequency.exponentialRampToValueAtTime(110, now + 0.3);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                } else if (type === 'door') {
+                    // Filtered sweep sound
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(300, now);
+                    osc.frequency.exponentialRampToValueAtTime(800, now + 0.4);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                } else if (type === 'victory') {
+                    // Fanfare flourish
+                    const fanfare = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+                    fanfare.forEach((freq, i) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.type = 'sine';
+                        o.frequency.setValueAtTime(freq, now + i * 0.12);
+                        g.gain.setValueAtTime(0.25, now + i * 0.12);
+                        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.5);
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.start(now + i * 0.12);
+                        o.stop(now + i * 0.12 + 0.5);
+                    });
+                }
+            } catch (e) {
+                console.log("Audio play error:", e);
+            }
+        }
+
+        function toggleAudio() {
+            isAudioMuted = !isAudioMuted;
+            const icon = document.getElementById('soundIcon');
+            const text = document.getElementById('soundText');
+            if (isAudioMuted) {
+                icon.textContent = '🔇';
+                text.textContent = 'Tắt Âm Thanh';
+            } else {
+                icon.textContent = '🔊';
+                text.textContent = 'Bật Âm Thanh';
+                playSound('correct');
+            }
+        }
+
+        // 3. DRAW SECRET CANVAS REWARD ARTWORK
+        function drawSecretPicture(canvasId) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            
+            // Set canvas resolution
+            canvas.width = 1000;
+            canvas.height = 400;
+
+            const w = canvas.width;
+            const h = canvas.height;
+
+            // Gradient background: Cosmic Space / Educational Adventure
+            const grad = ctx.createLinearGradient(0, 0, w, h);
+            grad.addColorStop(0, '#1e1b4b');
+            grad.addColorStop(0.5, '#312e81');
+            grad.addColorStop(1, '#0f172a');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Draw floating glowing stars & geometric shapes
+            for (let i = 0; i < 40; i++) {
+                const x = (Math.sin(i * 99) * 0.5 + 0.5) * w;
+                const y = (Math.cos(i * 33) * 0.5 + 0.5) * h;
+                const r = (i % 4) + 2;
+                ctx.fillStyle = i % 2 === 0 ? 'rgba(253, 224, 71, 0.8)' : 'rgba(56, 189, 248, 0.8)';
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Central Glowing Victory Trophy / Badge Illustration
+            ctx.save();
+            ctx.shadowColor = '#fbbf24';
+            ctx.shadowBlur = 30;
+
+            // Draw Trophy Cup Base
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.ellipse(w/2, h/2 + 70, 90, 20, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillRect(w/2 - 20, h/2 + 20, 40, 50);
+
+            // Trophy Cup Body
+            ctx.fillStyle = '#fbbf24';
+            ctx.beginPath();
+            ctx.moveTo(w/2 - 80, h/2 - 70);
+            ctx.lineTo(w/2 + 80, h/2 - 70);
+            ctx.lineTo(w/2 + 60, h/2 + 20);
+            ctx.lineTo(w/2 - 60, h/2 + 20);
+            ctx.closePath();
+            ctx.fill();
+
+            // Handles
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 12;
+            ctx.beginPath();
+            ctx.arc(w/2 - 85, h/2 - 30, 35, Math.PI * 0.5, Math.PI * 1.5);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(w/2 + 85, h/2 - 30, 35, Math.PI * 1.5, Math.PI * 0.5);
+            ctx.stroke();
+
+            ctx.restore();
+
+            // Large Star inside Trophy
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 50px Inter';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('⭐', w/2, h/2 - 25);
+
+            // Banner Ribbon Text
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = 'bold 36px Inter';
+            ctx.shadowColor = 'rgba(56, 189, 248, 0.6)';
+            ctx.shadowBlur = 15;
+            ctx.fillText('🏆 XUẤT SẮC! THIÊN TÀI TOÁN HỌC 🎓', w/2, h/2 - 120);
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '600 20px Inter';
+            ctx.shadowBlur = 0;
+            ctx.fillText('Đã làm chủ Phép Nhân & Chia Số Thập Phân Lớp 5', w/2, h/2 + 130);
+        }
+
+        // 4. RENDER SECRET DOORS GRID (10 Doors)
+        function renderDoors() {
+            const grid = document.getElementById('doorsGrid');
+            grid.innerHTML = '';
+
+            for (let i = 0; i < 10; i++) {
+                const doorIndex = i;
+                const isOpened = openedDoors[doorIndex];
+
+                const doorWrap = document.createElement('div');
+                doorWrap.className = 'perspective-1000 w-full h-full';
+
+                doorWrap.innerHTML = `
+                    <div class="door-card relative w-full h-full rounded-lg shadow-md cursor-pointer ${isOpened ? 'opened' : ''}">
+                        <!-- FRONT OF DOOR (COVERED) -->
+                        <div class="door-front absolute inset-0 bg-gradient-to-br from-indigo-700 via-blue-800 to-slate-900 border border-indigo-400/30 rounded-lg flex flex-col items-center justify-center p-1 shadow-lg hover:border-cyan-400 transition-colors">
+                            <span class="text-sm sm:text-base font-black font-mono-math text-indigo-200">#${doorIndex + 1}</span>
+                            <span class="text-xs sm:text-sm mt-0.5">${isOpened ? '🔓' : '🔒'}</span>
+                        </div>
+                        <!-- BACK OF DOOR (REVEALED / TRANSPARENT) -->
+                        <div class="door-back absolute inset-0 bg-transparent rounded-lg border border-cyan-400/40 pointer-events-none flex items-center justify-center bg-cyan-500/10 backdrop-blur-[1px]">
+                            <span class="text-xs font-bold text-cyan-300 drop-shadow">✨</span>
+                        </div>
+                    </div>
+                `;
+
+                grid.appendChild(doorWrap);
+            }
+
+            // Update badge count
+            const count = openedDoors.filter(Boolean).length;
+            document.getElementById('doorsOpenedBadge').textContent = `Đã mở: ${count}/10`;
+        }
+
+        // 5. RENDER QUESTION & OPTIONS
+        function renderQuestion() {
+            const q = questions[currentQIndex];
+            hintUsedCurrent = false;
+
+            // Header stats & progress updates
+            document.getElementById('currentQNum').textContent = currentQIndex + 1;
+            const progress = ((currentQIndex + 1) / questions.length) * 100;
+            document.getElementById('progressBar').style.width = `${progress}%`;
+            document.getElementById('progressPercent').textContent = `${Math.round(progress)}%`;
+
+            // Question content
+            document.getElementById('questionTypeBadge').textContent = q.typeName;
+            document.getElementById('questionTitle').textContent = `Câu ${currentQIndex + 1} / 10:`;
+            document.getElementById('questionText').textContent = q.question;
+
+            // Reset Drop Zone
+            const dropZone = document.getElementById('dropZone');
+            const dropZoneText = document.getElementById('dropZoneText');
+            dropZone.className = 'w-48 sm:w-64 h-14 sm:h-16 rounded-2xl border-2 border-dashed border-indigo-500/60 bg-indigo-950/20 flex items-center justify-center transition-all duration-300 cursor-pointer shadow-md group';
+            dropZoneText.textContent = '?';
+            dropZoneText.className = 'text-slate-400 font-mono-math text-lg font-bold group-hover:text-indigo-300 transition-colors';
+            selectedOption = null;
+
+            // Hide feedback banner
+            const banner = document.getElementById('feedbackBanner');
+            banner.className = 'hidden mt-3 p-3 rounded-xl border text-xs sm:text-sm font-medium transition-all duration-300';
+
+            // Render Options Cards
+            const grid = document.getElementById('optionsGrid');
+            grid.innerHTML = '';
+
+            // Shuffle option display order slightly if needed or display direct
+            q.options.forEach((opt, idx) => {
+                const optBtn = document.createElement('div');
+                optBtn.draggable = true;
+                optBtn.dataset.value = opt;
+                optBtn.id = `opt-${idx}`;
+                optBtn.className = 'bg-slate-800 hover:bg-indigo-900/60 border border-slate-700 hover:border-indigo-400/60 rounded-xl p-3 sm:p-4 text-center cursor-grab active:cursor-grabbing font-mono-math text-sm sm:text-base font-bold text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 active:scale-95 flex items-center justify-center';
+                optBtn.textContent = opt;
+
+                // Drag Events
+                optBtn.ondragstart = (e) => {
+                    e.dataTransfer.setData('text/plain', opt);
+                    e.dataTransfer.effectAllowed = 'move';
+                    optBtn.classList.add('opacity-50');
+                    initAudio();
+                };
+
+                optBtn.ondragend = () => {
+                    optBtn.classList.remove('opacity-50');
+                };
+
+                // Tap / Click Event for Mobile & Easy Selection
+                optBtn.onclick = () => {
+                    initAudio();
+                    selectAndCheckOption(opt);
+                };
+
+                grid.appendChild(optBtn);
+            });
+        }
+
+        // DRAG & DROP HANDLERS
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            document.getElementById('dropZone').classList.add('drop-zone-active');
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            document.getElementById('dropZone').classList.remove('drop-zone-active');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            document.getElementById('dropZone').classList.remove('drop-zone-active');
+            const val = e.dataTransfer.getData('text/plain');
+            if (val) {
+                selectAndCheckOption(val);
+            }
+        }
+
+        // 6. EVALUATE ANSWER LOGIC
+        function selectAndCheckOption(answerVal) {
+            const q = questions[currentQIndex];
+            const dropZone = document.getElementById('dropZone');
+            const dropZoneText = document.getElementById('dropZoneText');
+            const banner = document.getElementById('feedbackBanner');
+            const icon = document.getElementById('feedbackIcon');
+            const title = document.getElementById('feedbackTitle');
+            const hint = document.getElementById('feedbackHint');
+
+            dropZoneText.textContent = answerVal;
+            selectedOption = answerVal;
+
+            if (answerVal === q.answer) {
+                // --- CORRECT ANSWER ---
+                playSound('correct');
+                
+                // Visual drop zone success styling
+                dropZone.className = 'w-48 sm:w-64 h-14 sm:h-16 rounded-2xl border-2 border-emerald-500 bg-emerald-950/40 flex items-center justify-center shadow-lg shadow-emerald-500/20 animate-correct';
+                dropZoneText.className = 'text-emerald-300 font-mono-math text-xl font-extrabold';
+
+                // Score calculations
+                const addedPoints = hintUsedCurrent ? 5 : 10;
+                score += addedPoints;
+                if (!hintUsedCurrent) {
+                    starCount += 1;
+                }
+                streak += 1;
+                correctAnswersCount += 1;
+
+                // Update UI Scoreboard
+                document.getElementById('scoreText').textContent = `${score}/100`;
+                document.getElementById('starCount').textContent = starCount;
+                document.getElementById('streakCount').textContent = streak;
+
+                // Open door corresponding to current index
+                if (!openedDoors[currentQIndex]) {
+                    openedDoors[currentQIndex] = true;
+                    setTimeout(() => {
+                        playSound('door');
+                        renderDoors();
+                        document.getElementById('doorStatusMsg').innerHTML = `🔓 Ô số <strong>#${currentQIndex + 1}</strong> đã được mở!`;
+                    }, 200);
+                }
+
+                // Show Feedback Banner
+                banner.className = 'mt-3 p-3 rounded-xl border border-emerald-500/40 bg-emerald-950/40 text-emerald-200 text-xs sm:text-sm font-medium transition-all duration-300 block';
+                icon.textContent = '🎉';
+                title.textContent = `Chính xác! (+${addedPoints} điểm${!hintUsedCurrent ? ' ⭐' : ''})`;
+                hint.textContent = 'Giỏi lắm! Tự động chuyển câu tiếp theo sau giây lát...';
+
+                // Disable options interaction temporarily
+                disableOptions();
+
+                // Auto advance after 1.5 seconds
+                setTimeout(() => {
+                    if (currentQIndex < questions.length - 1) {
+                        currentQIndex++;
+                        renderQuestion();
+                    } else {
+                        // Reached the end!
+                        showCompletionModal();
+                    }
+                }, 1500);
+
+            } else {
+                // --- INCORRECT ANSWER ---
+                playSound('wrong');
+
+                // Reset streak
+                streak = 0;
+                document.getElementById('streakCount').textContent = streak;
+
+                // Visual drop zone error styling
+                dropZone.className = 'w-48 sm:w-64 h-14 sm:h-16 rounded-2xl border-2 border-red-500 bg-red-950/40 flex items-center justify-center shadow-lg shadow-red-500/20 animate-shake';
+                dropZoneText.className = 'text-red-300 font-mono-math text-xl font-extrabold';
+
+                // Track hint usage
+                if (!hintUsedCurrent) {
+                    hintUsedCurrent = true;
+                    totalHintsUsed++;
+                }
+
+                // Show Feedback Banner & Hint
+                banner.className = 'mt-3 p-3 rounded-xl border border-red-500/40 bg-red-950/40 text-red-200 text-xs sm:text-sm font-medium transition-all duration-300 block';
+                icon.textContent = '❌';
+                title.textContent = 'Chưa chính xác! Hãy thử lại nhé.';
+                hint.textContent = q.hint;
+
+                // Allow retry after shake animation
+                setTimeout(() => {
+                    dropZone.classList.remove('animate-shake');
+                }, 600);
+            }
+        }
+
+        function disableOptions() {
+            const grid = document.getElementById('optionsGrid');
+            const btns = grid.children;
+            for (let b of btns) {
+                b.style.pointerEvents = 'none';
+                b.classList.add('opacity-60');
+            }
+        }
+
+        // 7. SHOW COMPLETION MODAL
+        function showCompletionModal() {
+            playSound('victory');
+            
+            // Draw modal final revealed picture
+            drawSecretPicture('modalCanvas');
+
+            document.getElementById('finalScore').textContent = `${score}/100`;
+            document.getElementById('finalCorrect').textContent = `${correctAnswersCount}/10`;
+            document.getElementById('finalStars').textContent = `⭐ ${starCount}`;
+            document.getElementById('finalHints').textContent = `${totalHintsUsed} lần`;
+
+            const modal = document.getElementById('completionModal');
+            const card = document.getElementById('modalCard');
+
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            modal.classList.add('opacity-100');
+            card.classList.remove('scale-90');
+            card.classList.add('scale-100');
+        }
+
+        // 8. RESTART GAME
+        function restartGame() {
+            initAudio();
+            currentQIndex = 0;
+            score = 0;
+            starCount = 0;
+            streak = 0;
+            totalHintsUsed = 0;
+            correctAnswersCount = 0;
+            openedDoors = new Array(10).fill(false);
+
+            document.getElementById('scoreText').textContent = '0/100';
+            document.getElementById('starCount').textContent = '0';
+            document.getElementById('streakCount').textContent = '0';
+            document.getElementById('doorStatusMsg').innerHTML = '🔒 Hãy trả lời đúng câu hỏi để mở khóa từng ô cửa!';
+
+            // Hide modal
+            const modal = document.getElementById('completionModal');
+            const card = document.getElementById('modalCard');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            card.classList.remove('scale-100');
+            card.classList.add('scale-90');
+
+            drawSecretPicture('secretCanvas');
+            renderDoors();
+            renderQuestion();
+        }
+
+        // ON LOAD INITIALIZATION
+        window.onload = function() {
+            drawSecretPicture('secretCanvas');
+            renderDoors();
+            renderQuestion();
+        };
+    </script>
+</body>
+</html>
